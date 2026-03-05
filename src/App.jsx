@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { TRUCK_SIZES, PER_KM_RATE, LABOR_RATE_PER_HOUR } from './data/uhaul'
-import { getRouteDistanceKm, reverseGeocodeToPlace } from './api/geoapify'
+import { getRouteDistanceKm, getRouteMapUrl, reverseGeocodeToPlace } from './api/geoapify'
 import { getFuelPrices } from './api/apifyFuel'
 import AddressInput from './components/AddressInput'
 import './App.css'
@@ -12,6 +12,7 @@ function App() {
   ])
   const [truckSize, setTruckSize] = useState(TRUCK_SIZES[0].id)
   const [routeDistanceKm, setRouteDistanceKm] = useState(null)
+  const [routeCoordinates, setRouteCoordinates] = useState(null)
   const [routeLoading, setRouteLoading] = useState(false)
   const [routeError, setRouteError] = useState(null)
   const [fuelEnabled, setFuelEnabled] = useState(false)
@@ -32,6 +33,7 @@ function App() {
   useEffect(() => {
     if (!waypointsKey) {
       setRouteDistanceKm(null)
+      setRouteCoordinates(null)
       setRouteError(null)
       return
     }
@@ -39,15 +41,17 @@ function App() {
     setRouteLoading(true)
     setRouteError(null)
     getRouteDistanceKm(waypoints)
-      .then((km) => {
-        if (!cancelled && km != null) {
-          setRouteDistanceKm(km)
+      .then((result) => {
+        if (!cancelled && result != null) {
+          setRouteDistanceKm(result.distanceKm)
+          setRouteCoordinates(result.coordinates ?? null)
           setRouteError(null)
         }
       })
       .catch((err) => {
         if (!cancelled) {
           setRouteDistanceKm(null)
+          setRouteCoordinates(null)
           setRouteError(err.message || 'Could not get route')
         }
       })
@@ -184,7 +188,7 @@ function App() {
           <section className="card mainLeft">
             <h2 className="cardTitle">Stops</h2>
             <p className="cardHint">
-              Add origin, waypoints, and destination. Choose an address from the list for accurate distance.
+              Add stops.
             </p>
             <ul className="stopList">
             {destinations.map((d, i) => (
@@ -267,6 +271,21 @@ function App() {
               <dd>${total.toFixed(2)}</dd>
             </div>
           </dl>
+          {waypoints.length >= 2 && (() => {
+            const mapUrl = getRouteMapUrl(waypoints, routeCoordinates)
+            if (!mapUrl) return null
+            return (
+              <div className="quoteMapWrap">
+                <img
+                  src={mapUrl}
+                  alt="Route map"
+                  className="quoteMap"
+                  width={360}
+                  height={200}
+                />
+              </div>
+            )
+          })()}
         </section>
 
         <section className="card mainRight">

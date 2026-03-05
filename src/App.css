@@ -411,3 +411,17 @@
   font-size: 1.25rem;
   color: #009B77;
 }
+
+.quoteMapWrap {
+  margin-top: 16px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.quoteMap {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 360px;
+}
