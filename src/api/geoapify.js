@@ -70,3 +70,28 @@ export async function getRouteDistanceKm(waypoints) {
   }
   return null
 }
+
+/**
+ * Reverse geocode lat/lon to a short place label (city, region, postcode) for fuel/search.
+ * Prefer "City, Region" or postcode so Apify FuelPrices gets a clear location (works for US & Canada).
+ */
+export async function reverseGeocodeToPlace(lat, lon) {
+  if (lat == null || lon == null) return null
+  const key = getKey()
+  if (!key) return null
+  const url = `${BASE}/geocode/reverse?lat=${Number(lat)}&lon=${Number(lon)}&format=json&limit=1&apiKey=${key}`
+  const res = await fetch(url)
+  if (!res.ok) return null
+  const data = await res.json()
+  const f = data.features?.[0]
+  if (!f) return null
+  const p = f.properties || f
+  const city = p.city || p.town || p.village || p.municipality
+  const region = p.state || p.region || p.state_code
+  const postcode = p.postcode
+  if (city && region) return `${city}, ${region}`
+  if (postcode && region) return `${postcode}, ${region}`
+  if (city) return city
+  if (postcode) return postcode
+  return p.formatted || p.address_line1 || null
+}

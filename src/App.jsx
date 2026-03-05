@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { TRUCK_SIZES, PER_KM_RATE } from './data/uhaul'
-import { getRouteDistanceKm } from './api/geoapify'
+import { getRouteDistanceKm, reverseGeocodeToPlace } from './api/geoapify'
+import { getFuelPrices } from './api/apifyFuel'
 import AddressInput from './components/AddressInput'
 import './App.css'
 
@@ -13,6 +14,12 @@ function App() {
   const [routeDistanceKm, setRouteDistanceKm] = useState(null)
   const [routeLoading, setRouteLoading] = useState(false)
   const [routeError, setRouteError] = useState(null)
+  const [fuelEnabled, setFuelEnabled] = useState(false)
+  const [fuelLoading, setFuelLoading] = useState(false)
+  const [fuelError, setFuelError] = useState(null)
+  const [fuelStations, setFuelStations] = useState([])
+  const [fuelSearchLabel, setFuelSearchLabel] = useState('')
+  const [fuelSearchLoading, setFuelSearchLoading] = useState(false)
 
   const waypoints = destinations
     .filter((d) => d.lat != null && d.lon != null)
@@ -48,11 +55,72 @@ function App() {
     return () => { cancelled = true }
   }, [waypointsKey])
 
+  const destination = destinations[destinations.length - 1]
+  const hasDestinationAddress = !!destination?.address?.trim()
+
+  useEffect(() => {
+    if (!fuelEnabled) return
+    const dest = destinations[destinations.length - 1]
+    if (!dest) return
+    if (dest.lat != null && dest.lon != null) {
+      setFuelSearchLoading(true)
+      reverseGeocodeToPlace(dest.lat, dest.lon)
+        .then((place) => {
+          setFuelSearchLabel(place || dest.address || '')
+        })
+        .catch(() => setFuelSearchLabel(dest.address || ''))
+        .finally(() => setFuelSearchLoading(false))
+    } else {
+      setFuelSearchLabel(dest.address || '')
+    }
+  }, [fuelEnabled, destinations])
+
+  // Auto-fetch fuel prices when fuel is enabled and we have a destination search label (regular gas only for quote)
+  useEffect(() => {
+    if (!fuelEnabled || !fuelSearchLabel.trim()) return
+    let cancelled = false
+    setFuelLoading(true)
+    setFuelError(null)
+    getFuelPrices(fuelSearchLabel.trim(), 1)
+      .then((items) => {
+        if (!cancelled) {
+          setFuelStations(items)
+          setFuelError(null)
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setFuelStations([])
+          setFuelError(err.message || 'Could not get fuel prices')
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setFuelLoading(false)
+      })
+    return () => { cancelled = true }
+  }, [fuelEnabled, fuelSearchLabel])
+
   const truck = TRUCK_SIZES.find((t) => t.id === truckSize) || TRUCK_SIZES[0]
   const distanceKm = routeDistanceKm != null ? routeDistanceKm : 0
   const rental = truck.baseRental
   const distanceFee = distanceKm * PER_KM_RATE
-  const total = rental + distanceFee
+
+  // First station price in $/L (for quote). Canada = cents/L from API; US = $/gal, convert to $/L.
+  const isCanadaFuel = fuelSearchLabel.includes('Canada') || fuelSearchLabel.includes(', BC') || /,\s*(BC|AB|ON|QC|MB|SK|NS|NB|NL|PE|NT|YT|NU)\b/.test(fuelSearchLabel) || (fuelStations[0]?.address_region && ['BC','AB','ON','QC','MB','SK','NS','NB','NL','PE','NT','YT','NU'].includes(String(fuelStations[0].address_region).toUpperCase()))
+  const firstPriceRaw = fuelStations[0] && (fuelStations[0].price_credit != null ? fuelStations[0].price_credit : fuelStations[0].price_cash)
+  const pricePerLitre = (() => {
+    if (firstPriceRaw == null || firstPriceRaw === '') return null
+    const num = Number(firstPriceRaw)
+    if (Number.isNaN(num)) return null
+    if (isCanadaFuel) return num > 50 ? num / 100 : num
+    if (num > 20) return num / 100
+    return num / 3.78541
+  })()
+  const fuelLperKm = truck.fuelLperKm ?? 0.28
+  const fuelCost = (fuelEnabled && distanceKm > 0 && pricePerLitre != null && pricePerLitre > 0)
+    ? distanceKm * fuelLperKm * pricePerLitre
+    : 0
+  const total = rental + distanceFee + fuelCost
 
   const updateAddress = (id, address, lat, lon) => {
     setDestinations((prev) =>
@@ -156,6 +224,14 @@ function App() {
               <dt>Distance fee</dt>
               <dd>${distanceFee.toFixed(2)}</dd>
             </div>
+            {fuelEnabled && (
+              <div className="quoteRow">
+                <dt>Fuel</dt>
+                <dd>
+                  {fuelLoading ? '…' : fuelCost > 0 ? `$${fuelCost.toFixed(2)}` : '—'}
+                </dd>
+              </div>
+            )}
             <div className="quoteRow quoteTotal">
               <dt>Total</dt>
               <dd>${total.toFixed(2)}</dd>
@@ -175,9 +251,71 @@ function App() {
               >
                 <span className="truckLabel">{t.label}</span>
                 <span className="truckPrice">${t.baseRental.toFixed(2)}</span>
-                <span className="truckSublabel">base</span>
               </button>
             ))}
+          </div>
+
+          <div className="optionalSection">
+            <label className="toggleRow">
+              <input
+                type="checkbox"
+                checked={fuelEnabled}
+                onChange={(e) => setFuelEnabled(e.target.checked)}
+              />
+              <span className="toggleLabel">Fuel cost</span>
+            </label>
+            {fuelEnabled && (
+              <div className="fuelPanel">
+                <p className="optionalHint">
+                  Regular fuel from nearest station; price is applied to trip distance and added to total.
+                </p>
+                {fuelSearchLoading && (
+                  <p className="optionalHint">Resolving destination…</p>
+                )}
+                {!fuelSearchLoading && fuelSearchLabel && (
+                  <p className="fuelSearchLabel">Nearest to: <strong>{fuelSearchLabel}</strong></p>
+                )}
+                {!hasDestinationAddress && !fuelSearchLoading && (
+                  <p className="optionalHint">Set destination address above to estimate fuel.</p>
+                )}
+                {fuelError && <p className="quoteDistanceError">{fuelError}</p>}
+                {fuelStations.length > 0 && (() => {
+                  const isCanada = fuelSearchLabel.includes('Canada') || fuelSearchLabel.includes(', BC') || /,\s*(BC|AB|ON|QC|MB|SK|NS|NB|NL|PE|NT|YT|NU)\b/.test(fuelSearchLabel) || (fuelStations[0]?.address_region && ['BC','AB','ON','QC','MB','SK','NS','NB','NL','PE','NT','YT','NU'].includes(String(fuelStations[0].address_region).toUpperCase()))
+                  const formatPrice = (p) => {
+                    if (p == null || p === '') return null
+                    const num = Number(p)
+                    if (Number.isNaN(num)) return null
+                    if (isCanada) {
+                      if (num > 50) return { text: `${(num / 100).toFixed(2)} $/L`, raw: num / 100 }
+                      return { text: `${num.toFixed(2)} $/L`, raw: num }
+                    }
+                    if (num > 20) return { text: `${(num / 100).toFixed(2)} $/L`, raw: num / 100 }
+                    return { text: `${(num / 3.78541).toFixed(2)} $/L`, raw: num / 3.78541 }
+                  }
+                  const s = fuelStations[0]
+                  const price = s.price_credit != null ? s.price_credit : s.price_cash
+                  const formatted = formatPrice(price)
+                  return (
+                  <ul className="fuelList">
+                    <li className="fuelItem">
+                      <span className="fuelStationName">{s.name}</span>
+                      <span className="fuelStationPrice">
+                        {formatted ? formatted.text : '—'}
+                      </span>
+                      {(s.address_line1 || s.address_locality) && (
+                        <span className="fuelStationAddr">
+                          {[s.address_line1, s.address_locality, s.address_region].filter(Boolean).join(', ')}
+                        </span>
+                      )}
+                    </li>
+                  </ul>
+                  )
+                })()}
+                {!fuelLoading && !fuelError && fuelStations.length === 0 && fuelSearchLabel.trim() && (
+                  <p className="optionalHint">No stations found for this location.</p>
+                )}
+              </div>
+            )}
           </div>
         </section>
         </div>

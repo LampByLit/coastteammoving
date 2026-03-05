@@ -1,9 +1,9 @@
 // U-Haul base daily rental by truck size (approximate; adjust as needed)
 export const TRUCK_SIZES = [
-  { id: '10', label: '10 ft', baseRental: 29.95 },
-  { id: '15', label: '15 ft', baseRental: 29.95 },
-  { id: '20', label: '20 ft', baseRental: 39.95 },
-  { id: '26', label: '26 ft', baseRental: 49.95 },
+  { id: '10', label: '10 feet', baseRental: 29.95, fuelLperKm: 0.26 },
+  { id: '15', label: '15 feet', baseRental: 29.95, fuelLperKm: 0.28 },
+  { id: '20', label: '20 feet', baseRental: 39.95, fuelLperKm: 0.30 },
+  { id: '26', label: '26 feet', baseRental: 49.95, fuelLperKm: 0.32 },
 ]
 
 // Per-km fee: range 1.09 – 1.29 $/km; use median, hidden from user
