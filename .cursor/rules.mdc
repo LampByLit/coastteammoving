@@ -1,0 +1,41 @@
+---
+description: Vision and conventions for the moving company quote generator
+alwaysApply: true
+---
+
+# Quote Generator — Project Vision
+
+## What we're building
+
+Web app for a moving company that generates quotes: **U-Haul rental** + **fuel** + **labor**. Single-page flow; add and edit everything in one interface. Geocoding and routing via **Geoapify** (free tier).
+
+## Stack
+
+- **React** (Vite)
+- **Geoapify** for geocoding, routing, distance (respect free-tier limits; cache when possible)
+- **U-Haul pricing**: internal table or manual input per truck size (no public API)
+
+## Design
+
+- **Material Design 3**, minimalist, “very Google”
+- **Primary color**: `#069494` (teal) for buttons, key UI, app bar
+- Plenty of white space; subtle shadows; one accent; avoid clutter
+
+## UX flow (single interface)
+
+- **Destinations**: list of stops (origin → waypoints → destination). Add / edit / remove / reorder. Address autocomplete via Geoapify where useful.
+- **Truck size**: one selector (e.g. 10 ft, 15 ft, 20 ft, 26 ft) driving rental cost (different per truck), as well as per kilometer cost.
+- **Fuel**: manual “Fuel cost ($)” and/or calculated from route distance + mpg + $/gal.
+- **Labor**: list of workers; each has hourly rate + hours; add / edit / remove; show subtotal and total labor.
+- **Quote total**: rental + fuel + labor always visible (e.g. sticky summary).
+
+## Scope
+
+- Phase 1: in-memory state only; optional persistence/export later.
+- Keep components and logic simple; one main page with clear sections.
+
+## Geoapify & deploy
+
+- **Repo**: [github.com/LampByLit/mover](https://github.com/LampByLit/mover)
+- **API key**: Set `VITE_GEOAPIFY_API_KEY` in `.env` locally and in Railway Variables for deploy. Get key at [myprojects.geoapify.com](https://myprojects.geoapify.com/). Same key for Geocoding and Routing.
+- **Deploy**: Railway; build with `npm run build`, serve `dist`. See `SETUP.md` for details.
