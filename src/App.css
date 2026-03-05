@@ -308,6 +308,40 @@
   color: rgba(0, 0, 0, 0.5);
 }
 
+.laborPanel {
+  margin-top: 8px;
+}
+
+.moverList {
+  list-style: none;
+  margin: 0 0 12px 0;
+  padding: 0;
+}
+
+.moverRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.moverLabel {
+  flex-shrink: 0;
+  width: 56px;
+  font-size: 0.875rem;
+  color: rgba(0, 0, 0, 0.6);
+}
+
+.moverHours {
+  width: 64px;
+  text-align: right;
+}
+
+.moverHoursLabel {
+  font-size: 0.875rem;
+  color: rgba(0, 0, 0, 0.5);
+}
+
 .quoteCard {
   border-left: 4px solid #069494;
 }

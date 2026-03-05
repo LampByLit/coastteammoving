@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { TRUCK_SIZES, PER_KM_RATE } from './data/uhaul'
+import { TRUCK_SIZES, PER_KM_RATE, LABOR_RATE_PER_HOUR } from './data/uhaul'
 import { getRouteDistanceKm, reverseGeocodeToPlace } from './api/geoapify'
 import { getFuelPrices } from './api/apifyFuel'
 import AddressInput from './components/AddressInput'
@@ -20,6 +20,8 @@ function App() {
   const [fuelStations, setFuelStations] = useState([])
   const [fuelSearchLabel, setFuelSearchLabel] = useState('')
   const [fuelSearchLoading, setFuelSearchLoading] = useState(false)
+  const [laborEnabled, setLaborEnabled] = useState(false)
+  const [movers, setMovers] = useState([{ id: 1, hours: 2 }, { id: 2, hours: 2 }])
 
   const waypoints = destinations
     .filter((d) => d.lat != null && d.lon != null)
@@ -120,7 +122,10 @@ function App() {
   const fuelCost = (fuelEnabled && distanceKm > 0 && pricePerLitre != null && pricePerLitre > 0)
     ? distanceKm * fuelLperKm * pricePerLitre
     : 0
-  const total = rental + distanceFee + fuelCost
+  const laborCost = laborEnabled
+    ? movers.reduce((sum, m) => sum + (Number(m.hours) || 0) * LABOR_RATE_PER_HOUR, 0)
+    : 0
+  const total = rental + distanceFee + fuelCost + laborCost
 
   const updateAddress = (id, address, lat, lon) => {
     setDestinations((prev) =>
@@ -147,6 +152,25 @@ function App() {
   const removeStop = (id) => {
     if (destinations.length <= 2) return
     setDestinations((prev) => prev.filter((d) => d.id !== id))
+  }
+
+  const addMover = () => {
+    setMovers((prev) => [
+      ...prev,
+      { id: Math.max(0, ...prev.map((m) => m.id)) + 1, hours: 2 },
+    ])
+  }
+
+  const removeMover = (id) => {
+    if (movers.length <= 1) return
+    setMovers((prev) => prev.filter((m) => m.id !== id))
+  }
+
+  const updateMoverHours = (id, hours) => {
+    const n = Number(hours)
+    setMovers((prev) =>
+      prev.map((m) => (m.id === id ? { ...m, hours: isNaN(n) || n < 0 ? 0 : n } : m))
+    )
   }
 
   return (
@@ -232,6 +256,12 @@ function App() {
                 </dd>
               </div>
             )}
+            {laborEnabled && (
+              <div className="quoteRow">
+                <dt>Labor</dt>
+                <dd>${laborCost.toFixed(2)}</dd>
+              </div>
+            )}
             <div className="quoteRow quoteTotal">
               <dt>Total</dt>
               <dd>${total.toFixed(2)}</dd>
@@ -262,7 +292,7 @@ function App() {
                 checked={fuelEnabled}
                 onChange={(e) => setFuelEnabled(e.target.checked)}
               />
-              <span className="toggleLabel">Fuel cost</span>
+              <span className="toggleLabel">Fuel</span>
             </label>
             {fuelEnabled && (
               <div className="fuelPanel">
@@ -314,6 +344,51 @@ function App() {
                 {!fuelLoading && !fuelError && fuelStations.length === 0 && fuelSearchLabel.trim() && (
                   <p className="optionalHint">No stations found for this location.</p>
                 )}
+              </div>
+            )}
+          </div>
+
+          <div className="optionalSection">
+            <label className="toggleRow">
+              <input
+                type="checkbox"
+                checked={laborEnabled}
+                onChange={(e) => setLaborEnabled(e.target.checked)}
+              />
+              <span className="toggleLabel">Labor</span>
+            </label>
+            {laborEnabled && (
+              <div className="laborPanel">
+                <p className="optionalHint">$50/hour per mover. Add movers and set hours.</p>
+                <ul className="moverList">
+                  {movers.map((m, i) => (
+                    <li key={m.id} className="moverRow">
+                      <span className="moverLabel">Mover {i + 1}</span>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.5"
+                        className="input moverHours"
+                        value={m.hours}
+                        onChange={(e) => updateMoverHours(m.id, e.target.value)}
+                        aria-label={`Mover ${i + 1} hours`}
+                      />
+                      <span className="moverHoursLabel">hrs</span>
+                      <button
+                        type="button"
+                        className="btnIcon"
+                        onClick={() => removeMover(m.id)}
+                        disabled={movers.length <= 1}
+                        aria-label="Remove mover"
+                      >
+                        −
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <button type="button" className="btnSecondary" onClick={addMover}>
+                  + Add mover
+                </button>
               </div>
             )}
           </div>
