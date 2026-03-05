@@ -71,13 +71,13 @@ export async function getRouteDistanceKm(waypoints) {
       : 0
   }
   const distanceKm = distanceMeters > 0 ? distanceMeters / 1000 : null
-  // GeoJSON geometry: MultiLineString = array of LineStrings; each LineString = array of [lon, lat]
+  // GeoJSON: geometry.coordinates is array of LineStrings (one per leg); each LineString = array of [lon, lat]
   let coordinates = null
   if (feature?.geometry?.coordinates?.length) {
     const lines = feature.geometry.coordinates
-    coordinates = lines.flat()
-    // Downsample if huge (static map URL limit): keep every Nth point so we stay under ~1500 chars for polyline
-    const maxPoints = 80
+    coordinates = lines.flat(1)
+    // Light downsample only for very long routes (we draw client-side; need enough points so route follows roads)
+    const maxPoints = 1200
     if (coordinates.length > maxPoints) {
       const step = coordinates.length / maxPoints
       coordinates = Array.from({ length: maxPoints }, (_, i) =>
@@ -95,30 +95,60 @@ export async function getRouteDistanceKm(waypoints) {
 export function getRouteMapUrl(waypoints, routeCoordinates) {
   const key = getKey()
   if (!key || !waypoints?.length) return null
+  const view = getRouteMapView(waypoints)
+  if (!view) return null
+  const { minLon, minLat, maxLon, maxLat } = view
   const params = new URLSearchParams({
-    style: 'osm-bright',
+    style: 'toner-grey',
     width: '360',
-    height: '200',
+    height: '420',
+    area: `rect:${minLon},${maxLat},${maxLon},${minLat}`,
     apiKey: key,
   })
-  const markers = waypoints.map((w, i) => {
-    const [lat, lon] = w
-    const color = i === 0 ? '%23009B77' : i === waypoints.length - 1 ? '%23b00020' : '%23666'
-    const text = i === 0 ? 'A' : i === waypoints.length - 1 ? 'B' : String(i)
-    return `lonlat:${lon},${lat};type:circle;color:${color};size:32;text:${text};contentcolor:%23fff;contentsize:14;whitecircle:no`
-  })
-  params.set('marker', markers.join('|'))
-  // Route line
-  if (routeCoordinates?.length >= 2) {
-    const polyline = routeCoordinates.map((c) => `${c[0]},${c[1]}`).join(',')
-    params.set(
-      'geometry',
-      `polyline:${polyline};linewidth:4;linecolor:%23009B77;lineopacity:0.9`
-    )
-  }
   return `https://maps.geoapify.com/v1/staticmap?${params.toString()}`
 }
 
+/** Return { centerLon, centerLat, zoom, minLon, maxLon, minLat, maxLat } for waypoints (with padding). */
+export function getRouteMapView(waypoints) {
+  if (!waypoints?.length) return null
+  const lons = waypoints.map((w) => Number(w[1]))
+  const lats = waypoints.map((w) => Number(w[0]))
+  let minLon = Math.min(...lons)
+  let maxLon = Math.max(...lons)
+  let minLat = Math.min(...lats)
+  let maxLat = Math.max(...lats)
+  const spanLon = maxLon - minLon || 0.02
+  const spanLat = maxLat - minLat || 0.02
+  const pad = 0.15
+  minLon -= spanLon * pad
+  maxLon += spanLon * pad
+  minLat -= spanLat * pad
+  maxLat += spanLat * pad
+  const centerLon = (minLon + maxLon) / 2
+  const centerLat = (minLat + maxLat) / 2
+  const span = Math.max(spanLon, spanLat)
+  const zoom = Math.max(2, Math.min(16, Math.round(14 - Math.log2(span * 100))))
+  return { centerLon, centerLat, zoom, minLon, maxLon, minLat, maxLat }
+}
+
+/** Convert lon/lat to pixel x,y when the map is drawn with area=rect (bbox).
+ * Geoapify static map uses Web Mercator (EPSG:3857); overlay must match. */
+export function projectToMapPixels(lon, lat, view, width, height) {
+  if (!view || view.minLon == null) return null
+  const { minLon, maxLon, minLat, maxLat } = view
+  const spanLon = maxLon - minLon
+  const x = spanLon ? ((lon - minLon) / spanLon) * width : width / 2
+  // Web Mercator y: same formula as map tiles (north = top, y=0)
+  const toMercatorY = (latDeg) => {
+    const phi = (latDeg * Math.PI) / 180
+    return 0.5 - Math.log((1 + Math.sin(phi)) / (1 - Math.sin(phi))) / (4 * Math.PI)
+  }
+  const yTop = toMercatorY(maxLat)
+  const yBottom = toMercatorY(minLat)
+  const spanY = yBottom - yTop
+  const y = spanY ? ((toMercatorY(lat) - yTop) / spanY) * height : height / 2
+  return { x, y }
+}
 /**
  * Reverse geocode lat/lon to a short place label (city, region, postcode) for fuel/search.
  * Prefer "City, Region" or postcode so Apify FuelPrices gets a clear location (works for US & Canada).

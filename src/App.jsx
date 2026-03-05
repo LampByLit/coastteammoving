@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react'
 import { TRUCK_SIZES, PER_KM_RATE, LABOR_RATE_PER_HOUR } from './data/uhaul'
-import { getRouteDistanceKm, getRouteMapUrl, reverseGeocodeToPlace } from './api/geoapify'
+import { getRouteDistanceKm, reverseGeocodeToPlace } from './api/geoapify'
 import { getFuelPrices } from './api/apifyFuel'
 import AddressInput from './components/AddressInput'
+import RouteMap from './components/RouteMap'
 import './App.css'
 
 function App() {
@@ -23,6 +24,8 @@ function App() {
   const [fuelSearchLoading, setFuelSearchLoading] = useState(false)
   const [laborEnabled, setLaborEnabled] = useState(false)
   const [movers, setMovers] = useState([{ id: 1, hours: 2 }, { id: 2, hours: 2 }])
+  const [dateEnabled, setDateEnabled] = useState(false)
+  const [selectedDate, setSelectedDate] = useState('')
 
   const waypoints = destinations
     .filter((d) => d.lat != null && d.lon != null)
@@ -131,6 +134,29 @@ function App() {
     : 0
   const total = rental + distanceFee + fuelCost + laborCost
 
+  // Fuel price formatting for display/print
+  const formatFuelPrice = (p) => {
+    if (p == null || p === '') return null
+    const num = Number(p)
+    if (Number.isNaN(num)) return null
+    if (isCanadaFuel) {
+      if (num > 50) return { text: `${(num / 100).toFixed(2)} $/L`, raw: num / 100 }
+      return { text: `${num.toFixed(2)} $/L`, raw: num }
+    }
+    if (num > 20) return { text: `${(num / 100).toFixed(2)} $/L`, raw: num / 100 }
+    return { text: `${(num / 3.78541).toFixed(2)} $/L`, raw: num / 3.78541 }
+  }
+  const firstFuelStation = fuelStations[0]
+  const firstFuelPriceRaw = firstFuelStation && (firstFuelStation.price_credit != null ? firstFuelStation.price_credit : firstFuelStation.price_cash)
+  const formattedFuelPrice = formatFuelPrice(firstFuelPriceRaw)
+
+  const formatPrintDate = (iso) => {
+    if (!iso || !iso.trim()) return ''
+    const d = new Date(iso)
+    if (Number.isNaN(d.getTime())) return iso
+    return d.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })
+  }
+
   const updateAddress = (id, address, lat, lon) => {
     setDestinations((prev) =>
       prev.map((d) =>
@@ -181,12 +207,43 @@ function App() {
     <div className="app">
       <header className="appBar">
         <h1 className="appTitle">Coast Team Moving</h1>
+        <button
+          type="button"
+          className="btnPrint no-print"
+          onClick={() => window.print()}
+          aria-label="Print quote"
+        >
+          Print
+        </button>
       </header>
 
       <main className="main">
         <div className="mainGrid">
-          <section className="card mainLeft">
+          <section className="card mainLeft no-print">
             <h2 className="cardTitle">Stops</h2>
+
+            <div className="optionalSection optionalSectionTop">
+              <label className="toggleRow">
+                <input
+                  type="checkbox"
+                  checked={dateEnabled}
+                  onChange={(e) => setDateEnabled(e.target.checked)}
+                />
+                <span className="toggleLabel">Date</span>
+              </label>
+              {dateEnabled && (
+                <div className="datePanel">
+                  <input
+                    type="date"
+                    className="input inputDate"
+                    value={selectedDate}
+                    onChange={(e) => setSelectedDate(e.target.value)}
+                    aria-label="Choose date"
+                  />
+                </div>
+              )}
+            </div>
+
             <p className="cardHint">
               Add stops.
             </p>
@@ -218,7 +275,7 @@ function App() {
           </button>
         </section>
 
-        <section className="card quoteCard mainCenter">
+        <section className="card quoteCard mainCenter" id="quote-card">
           <h2 className="cardTitle">Quote</h2>
           <div className="quoteMeta">
             {routeLoading && waypoints.length >= 2 && (
@@ -232,7 +289,7 @@ function App() {
                 <span className="quoteDistance">
                   Distance: {Math.round(routeDistanceKm)} km
                 </span>
-                <span className="quoteDistanceSub">
+                <span className="quoteDistanceSub no-print">
                   {Math.round(routeDistanceKm)} km × ${PER_KM_RATE.toFixed(2)}/km
                 </span>
               </>
@@ -243,6 +300,87 @@ function App() {
               </span>
             )}
           </div>
+
+          <div className="printItemization" aria-hidden="true">
+            {dateEnabled && selectedDate && (
+              <>
+                <h3 className="printItemizationTitle">Date</h3>
+                <p className="printDetail">{formatPrintDate(selectedDate)}</p>
+              </>
+            )}
+
+            <h3 className="printItemizationTitle">Route</h3>
+            <ul className="printStops">
+              {destinations.map((d, i) => (
+                <li key={d.id} className="printStopRow">
+                  <span className="printStopLabel">
+                    {i === 0 ? 'Origin' : i === destinations.length - 1 ? 'Destination' : `Stop ${i + 1}`}
+                  </span>
+                  <span className="printStopAddress">{d.address || '—'}</span>
+                </li>
+              ))}
+            </ul>
+
+            <h3 className="printItemizationTitle">Truck</h3>
+            <p className="printDetail">
+              {truck.label}
+              {truck.cubicFeet != null && ` (${truck.cubicFeet.toLocaleString()} cu ft)`} — ${truck.baseRental.toFixed(2)} base rental
+            </p>
+
+            <h3 className="printItemizationTitle">Distance</h3>
+            <p className="printDetail">
+              {routeDistanceKm != null
+                ? `${Math.round(routeDistanceKm)} km × $${PER_KM_RATE.toFixed(2)}/km = $${distanceFee.toFixed(2)}`
+                : '—'}
+            </p>
+
+            {fuelEnabled && (
+              <>
+                <h3 className="printItemizationTitle">Fuel</h3>
+                <p className="printDetail">
+                  Nearest to: {fuelSearchLabel || '—'}
+                  {firstFuelStation && (
+                    <>
+                      <br />
+                      <span className="printFuelStation">
+                        {firstFuelStation.name}
+                        {firstFuelStation.address_line1 || firstFuelStation.address_locality
+                          ? ` — ${[firstFuelStation.address_line1, firstFuelStation.address_locality, firstFuelStation.address_region].filter(Boolean).join(', ')}`
+                          : ''}
+                      </span>
+                      {formattedFuelPrice && (
+                        <>
+                          <br />
+                          {formattedFuelPrice.text} × {distanceKm.toFixed(0)} km × {truck.fuelLperKm ?? 0.28} L/km = ${fuelCost.toFixed(2)}
+                        </>
+                      )}
+                    </>
+                  )}
+                </p>
+              </>
+            )}
+
+            {laborEnabled && movers.length > 0 && (
+              <>
+                <h3 className="printItemizationTitle">Labor</h3>
+                <ul className="printLaborList">
+                  {movers.map((m, i) => {
+                    const hrs = Number(m.hours) || 0
+                    const sub = hrs * LABOR_RATE_PER_HOUR
+                    return (
+                      <li key={m.id} className="printLaborRow">
+                        Mover {i + 1}: {hrs} hrs × ${LABOR_RATE_PER_HOUR}/hr = ${sub.toFixed(2)}
+                      </li>
+                    )
+                  })}
+                </ul>
+                <p className="printDetail">Labor total: ${laborCost.toFixed(2)}</p>
+              </>
+            )}
+
+            <h3 className="printItemizationTitle">Summary</h3>
+          </div>
+
           <dl className="quoteBreakdown">
             <div className="quoteRow">
               <dt>Rental</dt>
@@ -271,24 +409,14 @@ function App() {
               <dd>${total.toFixed(2)}</dd>
             </div>
           </dl>
-          {waypoints.length >= 2 && (() => {
-            const mapUrl = getRouteMapUrl(waypoints, routeCoordinates)
-            if (!mapUrl) return null
-            return (
-              <div className="quoteMapWrap">
-                <img
-                  src={mapUrl}
-                  alt="Route map"
-                  className="quoteMap"
-                  width={360}
-                  height={200}
-                />
-              </div>
-            )
-          })()}
+          {waypoints.length >= 2 && (
+            <div className="quoteMapWrap no-print">
+              <RouteMap waypoints={waypoints} routeCoordinates={routeCoordinates} />
+            </div>
+          )}
         </section>
 
-        <section className="card mainRight">
+        <section className="card mainRight no-print">
           <h2 className="cardTitle">Truck size</h2>
           <div className="truckGrid">
             {TRUCK_SIZES.map((t) => (
@@ -299,6 +427,9 @@ function App() {
                 onClick={() => setTruckSize(t.id)}
               >
                 <span className="truckLabel">{t.label}</span>
+                {t.cubicFeet != null && (
+                  <span className="truckCubicFt">{t.cubicFeet.toLocaleString()} cu ft</span>
+                )}
                 <span className="truckPrice">${t.baseRental.toFixed(2)}</span>
               </button>
             ))}

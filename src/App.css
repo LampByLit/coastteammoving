@@ -10,12 +10,36 @@
   color: #fff;
   padding: 16px 24px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
 }
 
 .appTitle {
   margin: 0;
   font-size: 1.25rem;
   font-weight: 500;
+}
+
+.btnPrint {
+  padding: 8px 16px;
+  font-size: 0.875rem;
+  font-family: inherit;
+  color: #009B77;
+  background: #fff;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.btnPrint:hover {
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.no-print {
+  /* used by print media to hide */
 }
 
 .main {
@@ -190,6 +214,12 @@
   color: rgba(0, 0, 0, 0.87);
 }
 
+.truckCubicFt {
+  font-size: 0.65rem;
+  color: rgba(0, 0, 0, 0.5);
+  margin-top: 0;
+}
+
 .truckPrice {
   font-size: 0.8125rem;
   font-weight: 500;
@@ -201,6 +231,13 @@
   margin-top: 20px;
   padding-top: 16px;
   border-top: 1px solid rgba(0, 0, 0, 0.12);
+}
+
+.optionalSectionTop {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+  margin-bottom: 16px;
 }
 
 .toggleRow {
@@ -417,11 +454,160 @@
   border-radius: 6px;
   overflow: hidden;
   border: 1px solid rgba(0, 0, 0, 0.08);
+  width: 360px;
+  height: 420px;
+  position: relative;
 }
 
 .quoteMap {
   display: block;
+  width: 360px;
+  height: 420px;
+  object-fit: fill;
+}
+
+.quoteMapOverlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 360px;
+  height: 420px;
+  pointer-events: none;
+}
+
+.quoteMapLeaflet {
+  width: 360px;
+  height: 420px;
+}
+
+.quoteMapLeafletContainer {
   width: 100%;
-  height: auto;
-  max-width: 360px;
+  height: 100%;
+  border-radius: 6px;
+}
+
+.quoteMapLeaflet .leaflet-div-icon {
+  background: none;
+  border: none;
+}
+
+/* Detailed itemization: visible only when printing */
+.printItemization {
+  display: none;
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.12);
+}
+
+.printItemizationTitle {
+  margin: 16px 0 6px 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: rgba(0, 0, 0, 0.7);
+}
+
+.printItemizationTitle:first-child {
+  margin-top: 0;
+}
+
+.printStops {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.printStopRow {
+  margin-bottom: 4px;
+  font-size: 0.875rem;
+}
+
+.printStopLabel {
+  font-weight: 500;
+  color: rgba(0, 0, 0, 0.7);
+  margin-right: 8px;
+}
+
+.printStopAddress {
+  color: rgba(0, 0, 0, 0.87);
+}
+
+.printDetail {
+  margin: 0 0 4px 0;
+  font-size: 0.875rem;
+  color: rgba(0, 0, 0, 0.87);
+  line-height: 1.4;
+}
+
+.printFuelStation {
+  font-size: 0.8125rem;
+  color: rgba(0, 0, 0, 0.6);
+}
+
+.printLaborList {
+  list-style: none;
+  margin: 0 0 8px 0;
+  padding: 0;
+}
+
+.printLaborRow {
+  font-size: 0.875rem;
+  margin-bottom: 2px;
+  color: rgba(0, 0, 0, 0.87);
+}
+
+/* Print: show only quote card with full itemization */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  .printItemization {
+    display: block !important;
+  }
+
+  .app {
+    background: #fff;
+  }
+
+  .appBar {
+    background: #009B77;
+    color: #fff;
+    box-shadow: none;
+    padding: 12px 0;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .main {
+    padding: 0;
+  }
+
+  .mainGrid {
+    display: block;
+    max-width: none;
+  }
+
+  .mainCenter {
+    position: static;
+    box-shadow: none;
+    border: 1px solid rgba(0, 0, 0, 0.12);
+    break-inside: avoid;
+  }
+
+  .quoteCard {
+    border-left: 4px solid #009B77;
+  }
+
+  .card {
+    box-shadow: none;
+    margin-bottom: 0;
+  }
+
+  .quoteTotal dd {
+    color: #009B77;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
 }
