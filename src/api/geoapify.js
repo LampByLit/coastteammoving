@@ -1,18 +1,11 @@
-const API_KEY = import.meta.env.VITE_GEOAPIFY_API_KEY
-const BASE = 'https://api.geoapify.com/v1'
-
-function getKey() {
-  return API_KEY || null
-}
+const BASE = '/api'
 
 /**
  * Address autocomplete. Returns suggestions with formatted address and lat/lon.
  */
 export async function getAutocompleteSuggestions(text) {
   if (!text || text.trim().length < 3) return []
-  const key = getKey()
-  if (!key) return []
-  const url = `${BASE}/geocode/autocomplete?text=${encodeURIComponent(text.trim())}&format=json&limit=5&apiKey=${key}`
+  const url = `${BASE}/geocode/autocomplete?text=${encodeURIComponent(text.trim())}`
   const res = await fetch(url)
   if (!res.ok) return []
   const data = await res.json()
@@ -32,9 +25,7 @@ export async function getAutocompleteSuggestions(text) {
  */
 export async function geocodeAddress(address) {
   if (!address || !address.trim()) return null
-  const key = getKey()
-  if (!key) return null
-  const url = `${BASE}/geocode/search?text=${encodeURIComponent(address.trim())}&format=json&limit=1&apiKey=${key}`
+  const url = `${BASE}/geocode/search?text=${encodeURIComponent(address.trim())}`
   const res = await fetch(url)
   if (!res.ok) return null
   const data = await res.json()
@@ -50,14 +41,12 @@ export async function geocodeAddress(address) {
  */
 export async function getRouteDistanceKm(waypoints) {
   if (!waypoints || waypoints.length < 2) return null
-  const key = getKey()
-  if (!key) return null
   const waypointsStr = waypoints.map((w) => `${Number(w[0])},${Number(w[1])}`).join('|')
-  const url = `${BASE}/routing?waypoints=${waypointsStr}&mode=drive&units=metric&apiKey=${key}`
+  const url = `${BASE}/routing?waypoints=${encodeURIComponent(waypointsStr)}`
   const res = await fetch(url)
   if (!res.ok) {
     const err = await res.json().catch(() => ({}))
-    throw new Error(err.message || 'Routing failed')
+    throw new Error(err.error || err.message || 'Routing failed')
   }
   const data = await res.json()
   const feature = data.features?.[0]
@@ -71,12 +60,10 @@ export async function getRouteDistanceKm(waypoints) {
       : 0
   }
   const distanceKm = distanceMeters > 0 ? distanceMeters / 1000 : null
-  // GeoJSON: geometry.coordinates is array of LineStrings (one per leg); each LineString = array of [lon, lat]
   let coordinates = null
   if (feature?.geometry?.coordinates?.length) {
     const lines = feature.geometry.coordinates
     coordinates = lines.flat(1)
-    // Light downsample only for very long routes (we draw client-side; need enough points so route follows roads)
     const maxPoints = 1200
     if (coordinates.length > maxPoints) {
       const step = coordinates.length / maxPoints
@@ -89,12 +76,11 @@ export async function getRouteDistanceKm(waypoints) {
 }
 
 /**
- * Build a Geoapify Static Map URL showing waypoints and optional route line.
+ * Build a static map URL (proxied by our server; no key in client).
  * waypoints = array of [lat, lon], routeCoordinates = array of [lon, lat] or null.
  */
 export function getRouteMapUrl(waypoints, routeCoordinates) {
-  const key = getKey()
-  if (!key || !waypoints?.length) return null
+  if (!waypoints?.length) return null
   const view = getRouteMapView(waypoints)
   if (!view) return null
   const { minLon, minLat, maxLon, maxLat } = view
@@ -103,9 +89,8 @@ export function getRouteMapUrl(waypoints, routeCoordinates) {
     width: '360',
     height: '420',
     area: `rect:${minLon},${maxLat},${maxLon},${minLat}`,
-    apiKey: key,
   })
-  return `https://maps.geoapify.com/v1/staticmap?${params.toString()}`
+  return `${BASE}/staticmap?${params.toString()}`
 }
 
 /** Return { centerLon, centerLat, zoom, minLon, maxLon, minLat, maxLat } for waypoints (with padding). */
@@ -138,7 +123,6 @@ export function projectToMapPixels(lon, lat, view, width, height) {
   const { minLon, maxLon, minLat, maxLat } = view
   const spanLon = maxLon - minLon
   const x = spanLon ? ((lon - minLon) / spanLon) * width : width / 2
-  // Web Mercator y: same formula as map tiles (north = top, y=0)
   const toMercatorY = (latDeg) => {
     const phi = (latDeg * Math.PI) / 180
     return 0.5 - Math.log((1 + Math.sin(phi)) / (1 - Math.sin(phi))) / (4 * Math.PI)
@@ -149,15 +133,13 @@ export function projectToMapPixels(lon, lat, view, width, height) {
   const y = spanY ? ((toMercatorY(lat) - yTop) / spanY) * height : height / 2
   return { x, y }
 }
+
 /**
  * Reverse geocode lat/lon to a short place label (city, region, postcode) for fuel/search.
- * Prefer "City, Region" or postcode so Apify FuelPrices gets a clear location (works for US & Canada).
  */
 export async function reverseGeocodeToPlace(lat, lon) {
   if (lat == null || lon == null) return null
-  const key = getKey()
-  if (!key) return null
-  const url = `${BASE}/geocode/reverse?lat=${Number(lat)}&lon=${Number(lon)}&format=json&limit=1&apiKey=${key}`
+  const url = `${BASE}/geocode/reverse?lat=${Number(lat)}&lon=${Number(lon)}`
   const res = await fetch(url)
   if (!res.ok) return null
   const data = await res.json()
