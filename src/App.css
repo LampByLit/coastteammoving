@@ -1,6 +1,8 @@
 .app {
   min-height: 100vh;
   background-color: #fafafa;
+  display: flex;
+  flex-direction: column;
 }
 
 .appBar {
@@ -17,9 +19,39 @@
 }
 
 .main {
-  max-width: 640px;
-  margin: 0 auto;
+  flex: 1;
   padding: 24px;
+}
+
+.mainGrid {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+@media (min-width: 900px) {
+  .mainGrid {
+    display: grid;
+    grid-template-columns: 1fr minmax(0, 380px) 1fr;
+    gap: 24px;
+    align-items: start;
+  }
+
+  .mainLeft {
+    order: 1;
+  }
+
+  .mainCenter {
+    order: 2;
+    position: sticky;
+    top: 24px;
+  }
+
+  .mainRight {
+    order: 3;
+  }
 }
 
 .card {
@@ -28,6 +60,10 @@
   padding: 20px 24px;
   margin-bottom: 16px;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.mainGrid .card {
+  margin-bottom: 0;
 }
 
 .cardTitle {
@@ -121,8 +157,14 @@
 
 .truckGrid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 12px;
+}
+
+@media (min-width: 900px) {
+  .mainRight .truckGrid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .truckCard {
@@ -179,9 +221,21 @@
   color: rgba(0, 0, 0, 0.6);
 }
 
+.quoteDistanceSub {
+  display: block;
+  font-size: 0.75rem;
+  color: rgba(0, 0, 0, 0.5);
+  margin-top: 2px;
+}
+
 .quoteDistanceMuted {
   font-size: 0.875rem;
   color: rgba(0, 0, 0, 0.38);
+}
+
+.quoteDistanceError {
+  font-size: 0.875rem;
+  color: #b00020;
 }
 
 .quoteBreakdown {

@@ -1,0 +1,62 @@
+.addressInputWrap {
+  flex: 1;
+  position: relative;
+}
+
+.addressInputWrap .input {
+  width: 100%;
+}
+
+.addressInputSpinner {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(0, 0, 0, 0.2);
+  border-top-color: #069494;
+  border-radius: 50%;
+  animation: addressInputSpin 0.6s linear infinite;
+}
+
+@keyframes addressInputSpin {
+  to {
+    transform: translateY(-50%) rotate(360deg);
+  }
+}
+
+.addressInputList {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  background: #fff;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+  border-radius: 4px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  z-index: 10;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.addressInputItem {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  font-size: 0.875rem;
+  font-family: inherit;
+  text-align: left;
+  color: rgba(0, 0, 0, 0.87);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.addressInputItem:hover {
+  background: rgba(6, 148, 148, 0.08);
+  color: #069494;
+}
