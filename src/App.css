@@ -6,7 +6,7 @@
 }
 
 .appBar {
-  background-color: #069494;
+  background-color: #009B77;
   color: #fff;
   padding: 16px 24px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
@@ -111,8 +111,8 @@
 
 .input:focus {
   outline: none;
-  border-color: #069494;
-  box-shadow: 0 0 0 1px #069494;
+  border-color: #009B77;
+  box-shadow: 0 0 0 1px #009B77;
 }
 
 .btnIcon {
@@ -131,8 +131,8 @@
 
 .btnIcon:hover:not(:disabled) {
   background: rgba(0, 0, 0, 0.04);
-  color: #069494;
-  border-color: #069494;
+  color: #009B77;
+  border-color: #009B77;
 }
 
 .btnIcon:disabled {
@@ -144,9 +144,9 @@
   padding: 8px 16px;
   font-size: 0.875rem;
   font-family: inherit;
-  color: #069494;
+  color: #009B77;
   background: transparent;
-  border: 1px solid #069494;
+  border: 1px solid #009B77;
   border-radius: 4px;
   cursor: pointer;
 }
@@ -179,7 +179,7 @@
 }
 
 .truckCardActive {
-  border-color: #069494;
+  border-color: #009B77;
   border-width: 2px;
   background: rgba(6, 148, 148, 0.08);
 }
@@ -193,7 +193,7 @@
 .truckPrice {
   font-size: 0.8125rem;
   font-weight: 500;
-  color: #069494;
+  color: #009B77;
   margin-top: 1px;
 }
 
@@ -216,7 +216,7 @@
 .toggleRow input[type="checkbox"] {
   width: 18px;
   height: 18px;
-  accent-color: #069494;
+  accent-color: #009B77;
   cursor: pointer;
 }
 
@@ -264,7 +264,7 @@
 
 .fuelSelect:focus {
   outline: none;
-  border-color: #069494;
+  border-color: #009B77;
 }
 
 .fuelBtn {
@@ -300,7 +300,7 @@
 .fuelStationPrice {
   font-size: 0.875rem;
   font-weight: 500;
-  color: #069494;
+  color: #009B77;
 }
 
 .fuelStationAddr {
@@ -343,7 +343,7 @@
 }
 
 .quoteCard {
-  border-left: 4px solid #069494;
+  border-left: 4px solid #009B77;
 }
 
 .quoteMeta {
@@ -409,5 +409,5 @@
 
 .quoteTotal dd {
   font-size: 1.25rem;
-  color: #069494;
+  color: #009B77;
 }

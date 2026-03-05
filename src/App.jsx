@@ -176,7 +176,7 @@ function App() {
   return (
     <div className="app">
       <header className="appBar">
-        <h1 className="appTitle">Quote Generator</h1>
+        <h1 className="appTitle">Coast Team Moving</h1>
       </header>
 
       <main className="main">
