@@ -18,8 +18,10 @@ function App() {
     .filter((d) => d.lat != null && d.lon != null)
     .map((d) => [d.lat, d.lon])
 
+  const waypointsKey = waypoints.length >= 2 ? waypoints.map((w) => `${w[0]},${w[1]}`).join('|') : ''
+
   useEffect(() => {
-    if (waypoints.length < 2) {
+    if (!waypointsKey) {
       setRouteDistanceKm(null)
       setRouteError(null)
       return
@@ -29,7 +31,7 @@ function App() {
     setRouteError(null)
     getRouteDistanceKm(waypoints)
       .then((km) => {
-        if (!cancelled) {
+        if (!cancelled && km != null) {
           setRouteDistanceKm(km)
           setRouteError(null)
         }
@@ -44,7 +46,7 @@ function App() {
         if (!cancelled) setRouteLoading(false)
       })
     return () => { cancelled = true }
-  }, [waypoints.length ? waypoints.join('|') : ''])
+  }, [waypointsKey])
 
   const truck = TRUCK_SIZES.find((t) => t.id === truckSize) || TRUCK_SIZES[0]
   const distanceKm = routeDistanceKm != null ? routeDistanceKm : 0

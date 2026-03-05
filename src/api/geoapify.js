@@ -51,7 +51,7 @@ export async function getRouteDistanceKm(waypoints) {
   if (!waypoints || waypoints.length < 2) return null
   const key = getKey()
   if (!key) return null
-  const waypointsStr = waypoints.map(([lat, lon]) => `${lat},${lon}`).join('|')
+  const waypointsStr = waypoints.map((w) => `${Number(w[0])},${Number(w[1])}`).join('|')
   const url = `${BASE}/routing?waypoints=${waypointsStr}&mode=drive&format=json&units=metric&apiKey=${key}`
   const res = await fetch(url)
   if (!res.ok) {
@@ -59,9 +59,14 @@ export async function getRouteDistanceKm(waypoints) {
     throw new Error(err.message || 'Routing failed')
   }
   const data = await res.json()
-  const route = data.features?.[0]?.properties || data.results?.[0]
+  const route = data.features?.[0]?.properties ?? data.results?.[0] ?? data
   if (!route) return null
-  const distanceMeters = route.distance
-  if (typeof distanceMeters !== 'number') return null
-  return distanceMeters / 1000
+  let distanceMeters = route.distance
+  if (typeof distanceMeters === 'number' && distanceMeters > 0) return distanceMeters / 1000
+  const legs = route.legs || []
+  if (legs.length) {
+    distanceMeters = legs.reduce((sum, leg) => sum + (leg.distance || 0), 0)
+    if (distanceMeters > 0) return distanceMeters / 1000
+  }
+  return null
 }
